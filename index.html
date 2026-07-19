@@ -32,6 +32,8 @@
   .btn-check:hover { background: #d9952a; }
   .btn-download { background: #5cb85c; }
   .btn-download:hover { background: #4a9a4a; }
+  .btn-reverse { background: #9b59b6; }
+  .btn-reverse:hover { background: #8e44ad; }
   .btn-group { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   #totalDisplay {
     display: inline-block; margin-top: 12px; padding: 8px 14px;
@@ -65,7 +67,10 @@
   <div class="panel">
     <h2>出力</h2>
     <textarea id="outputArea" placeholder="ここに変換結果が表示されます"></textarea>
-    <button class="btn-download" onclick="download()">テキスト出力</button>
+    <div class="btn-group">
+      <button class="btn-reverse" onclick="reverseConvert()">← 逆変換</button>
+      <button class="btn-download" onclick="download()">テキスト出力</button>
+    </div>
   </div>
 </div>
 
@@ -150,6 +155,52 @@ function convert() {
   }
 
   document.getElementById('outputArea').value = result.join('\n');
+}
+
+function reverseConvert() {
+  var text = document.getElementById('outputArea').value.trim();
+  if (!text) {
+    alert('出力内容がありません。');
+    return;
+  }
+
+  var lines = text.split('\n');
+  var result = [];
+  var firstStart = null;
+
+  for (var i = 0; i < lines.length; i++) {
+    var orig = lines[i].trim();
+    if (!orig) continue;
+    var line = normalize(orig);
+
+    // HH：MM～HH：MM　content（全角・半角コロン、全角・半角チルダに対応）
+    var match = line.match(/^(\d{1,2})[：:](\d{2})[～~](\d{1,2})[：:](\d{2})[　 ]+(.*)/);
+    if (!match) continue;
+
+    var startMin = parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+    var endMin   = parseInt(match[3], 10) * 60 + parseInt(match[4], 10);
+    var duration = endMin - startMin;
+
+    // 元テキストから内容部分を全角のまま取得
+    var origContent = orig.replace(/^[０-９\d]{1,2}[：:][０-９\d]{2}[～~][０-９\d]{1,2}[：:][０-９\d]{2}[　 ]+/, '');
+
+    if (firstStart === null) {
+      firstStart = { h: parseInt(match[1], 10), m: parseInt(match[2], 10) };
+    }
+
+    result.push(String(duration).padStart(2, '0') + '分：' + origContent);
+  }
+
+  if (result.length === 0) {
+    alert('変換できる行がありませんでした。\n期待する形式：HH：MM～HH：MM　内容');
+    return;
+  }
+
+  if (firstStart !== null) {
+    document.getElementById('startTime').value = formatTime(firstStart.h, firstStart.m);
+  }
+  document.getElementById('inputArea').value = result.join('\n');
+  document.getElementById('totalDisplay').style.display = 'none';
 }
 
 function download() {
